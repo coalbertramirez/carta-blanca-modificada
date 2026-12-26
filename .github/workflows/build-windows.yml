@@ -1,0 +1,35 @@
+name: Compilar Carta Blanca para Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar pruebas y verificación de tipos
+        run: npm run typecheck && npm test
+
+      - name: Compilar instalador y ejecutable portable (.exe)
+        run: npm run build:win
+
+      - name: Subir archivos .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: CartaBlanca-Windows
+          path: |
+            release/*.exe

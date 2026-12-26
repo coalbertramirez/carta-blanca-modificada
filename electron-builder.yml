@@ -1,0 +1,33 @@
+appId: com.abuela.freecell
+productName: Carta Blanca
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+mac:
+  icon: build/icon.png
+  category: public.app-category.card-games
+  target:
+    - dmg
+    - zip
+win:
+  icon: build/icon.ico
+  target:
+    - nsis
+    - portable
+nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  oneClick: true
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  installerLanguages:
+    - es_ES
+  language: "1034"
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Carta Blanca
+portable:
+  artifactName: CartaBlanca-Portable.exe

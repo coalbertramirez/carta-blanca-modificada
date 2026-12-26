@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carta Blanca (por Coalbert)</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
+  </head>
+  <body>
+    <div id="app">
+      <nav class="menubar">
+        <div class="menu-item">
+          <button class="menu-trigger" type="button">Juego</button>
+          <div class="menu-dropdown">
+            <button id="action-new" class="menu-action" type="button">
+              <span>Nuevo juego</span><span class="menu-shortcut">F2</span>
+            </button>
+            <button id="action-restart" class="menu-action" type="button">
+              <span>Reiniciar este reparto</span><span class="menu-shortcut"></span>
+            </button>
+            <button id="action-select" class="menu-action" type="button">
+              <span>Seleccionar juego...</span><span class="menu-shortcut">F3</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button id="action-undo" class="menu-action" type="button">
+              <span>Deshacer</span><span class="menu-shortcut">Ctrl+Z</span>
+            </button>
+            <button id="action-hint" class="menu-action" type="button">
+              <span>Pista</span><span class="menu-shortcut">H</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button id="action-stats" class="menu-action" type="button">
+              <span>Estadísticas</span><span class="menu-shortcut">F4</span>
+            </button>
+            <button id="action-options" class="menu-action" type="button">
+              <span>Opciones</span><span class="menu-shortcut">F5</span>
+            </button>
+            <button id="action-appearance" class="menu-action" type="button">
+              <span>Cambiar apariencia</span><span class="menu-shortcut">F7</span>
+            </button>
+            <div class="menu-sep"></div>
+            <button id="action-exit" class="menu-action" type="button">
+              <span>Salir</span>
+            </button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-trigger" type="button">Ayuda</button>
+          <div class="menu-dropdown">
+            <button id="action-help" class="menu-action" type="button">
+              <span>Ver ayuda y atajos</span><span class="menu-shortcut">F1</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <main id="table-area" class="table-area"></main>
+
+      <footer class="statusbar">
+        <span id="status-left">Juego #1</span>
+        <span id="status-right">Cartas restantes: 52</span>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
