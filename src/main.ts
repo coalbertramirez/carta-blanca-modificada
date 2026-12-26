@@ -62,6 +62,7 @@ async function bootstrap(): Promise<void> {
 
   const boardUI = new BoardUI(ctrl, tableEl, statusLeftEl, statusRightEl, undoBtn);
   boardUI.render();
+  boardUI.showVictoryDialogIfWon();
 
   // Menu dropdown toggle logic
   const menuItems = Array.from(document.querySelectorAll('.menu-item'));

@@ -592,6 +592,15 @@ export class BoardUI {
     });
   }
 
+  public showVictoryDialogIfWon(): void {
+    if (!this.ctrl.won) return;
+    showVictoryDialog(this.ctrl.dealNumber, this.ctrl.stats.currentStreak, async () => {
+      this.stopVictory();
+      await this.ctrl.startNewDeal();
+      this.render();
+    });
+  }
+
   public stopVictory(): void {
     if (this.stopCascade) {
       this.stopCascade();
