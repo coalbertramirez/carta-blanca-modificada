@@ -746,10 +746,15 @@ export class BoardUI {
     this.render();
     if (!this.ctrl.options.showAnimations) return;
 
-    const tableRect = this.tableEl.getBoundingClientRect();
-    const originX = tableRect.left + tableRect.width / 2;
-    const originY = tableRect.bottom - 40;
+    const deckEl = document.createElement('div');
+    deckEl.className = 'deal-deck';
+    this.tableEl.appendChild(deckEl);
 
+    const deckRect = deckEl.getBoundingClientRect();
+    const originX = deckRect.left + deckRect.width / 2;
+    const originY = deckRect.top + deckRect.height / 2;
+
+    let maxDelay = 0;
     const cols = this.tableEl.querySelectorAll<HTMLElement>('.tableau-col');
     cols.forEach((colEl, colIdx) => {
       const cards = colEl.querySelectorAll<HTMLElement>('.card');
@@ -759,6 +764,7 @@ export class BoardUI {
         const dy = originY - (dest.top + dest.height / 2);
         const dealOrder = cardIdx * 8 + colIdx;
         const delay = dealOrder * DEAL_STAGGER_MS;
+        if (delay > maxDelay) maxDelay = delay;
 
         el.style.zIndex = String(600 + dealOrder);
         el.style.transition = 'none';
@@ -781,6 +787,11 @@ export class BoardUI {
         this.dealTimers.push(startTimer, endTimer);
       });
     });
+
+    const deckTimer = window.setTimeout(() => {
+      deckEl.remove();
+    }, maxDelay);
+    this.dealTimers.push(deckTimer);
   }
 
   private captureCardRects(): Map<string, DOMRect> {
