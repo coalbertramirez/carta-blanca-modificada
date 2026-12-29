@@ -21,7 +21,11 @@ const COURTS: Record<DeckStyle, Record<string, string>> = {
   seasons: toMap(seasonsMods)
 };
 
+export function getCardImageUrl(card: Card, deckStyle: DeckStyle): string {
+  return card.rank >= 11 ? COURTS[deckStyle]?.[card.id] ?? COURTS.classic[card.id] : SHARED[card.id];
+}
+
 export function getCardSVG(card: Card, deckStyle: DeckStyle): string {
-  const url = card.rank >= 11 ? COURTS[deckStyle]?.[card.id] ?? COURTS.classic[card.id] : SHARED[card.id];
+  const url = getCardImageUrl(card, deckStyle);
   return `<img class="card-img" src="${url}" alt="${card.id}" draggable="false" />`;
 }

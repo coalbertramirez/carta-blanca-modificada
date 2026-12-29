@@ -1,15 +1,19 @@
 import { FeltTheme } from '../engine/types';
 
 export const HINT_IDLE_MS = 12000;
-export const MOVE_ANIMATION_MS = 470;
-export const AUTO_MOVE_DELAY_MS = 230;
+export const MOVE_ANIMATION_MS = 180;
+export const AUTO_MOVE_DELAY_MS = 70;
+export const VICTORY_DIALOG_DELAY_MS = 4000;
+export const DEAL_STAGGER_MS = 10;
+export const DEAL_ANIMATION_MS = 220;
 export const TABLEAU_OVERLAP_RATIO = 0.235;
 export const TABLEAU_MIN_OVERLAP_PX = 20;
 export const CARD_ASPECT_RATIO = 1.38;
 export const CARD_BORDER_RADIUS_PX = 6;
 export const SLOT_PADDING_PX = 5;
-export const TOP_ROW_WIDTH_VW = 93;
-export const TABLEAU_WIDTH_VW = 80;
+export const CARD_WIDTH_VW = 0.092;
+export const CARD_WIDTH_VH = 0.145;
+export const CARD_MAX_WIDTH_PX = 150;
 
 export const FELT_THEMES: Record<FeltTheme, { label: string; bg: string }> = {
   'classic-green': {

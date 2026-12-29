@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameController, StorageAdapter } from '../game';
 import { dealCards, pickRandomSolvableDeal, UNSOLVABLE_DEALS } from '../rng';
-import { findSafeAutoMove, isNoMoreMoves, maxSupermoveSize, validateMove } from '../rules';
+import { findSafeAutoMove, isBoardTriviallyWinnable, isNoMoreMoves, maxSupermoveSize, validateMove } from '../rules';
 import { BoardState, Card, PersistedState } from '../types';
 
 function createMemoryStorage(): StorageAdapter {
@@ -58,6 +58,40 @@ describe('FreeCell Rules & Supermoves', () => {
     const auto = findSafeAutoMove(board);
     expect(auto).not.toBeNull();
     expect(auto?.to.zone).toBe('foundation');
+  });
+
+  it('auto-finishes trivially winnable boards even with uneven foundation ranks', () => {
+    const makeCard = (id: string, suit: Card['suit'], rank: Card['rank']): Card => ({ id, suit, rank });
+    const board: BoardState = {
+      freeCells: [null, null, null, null],
+      foundations: [
+        [makeCard('AC', 'C', 1), makeCard('2C', 'C', 2), makeCard('3C', 'C', 3)],
+        [],
+        [],
+        []
+      ],
+      tableau: [
+        [makeCard('5C', 'C', 5), makeCard('4C', 'C', 4)],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    };
+    expect(isBoardTriviallyWinnable(board)).toBe(true);
+    const auto = findSafeAutoMove(board);
+    expect(auto).toEqual({
+      from: { zone: 'tableau', index: 0, cardIndex: 1 },
+      to: { zone: 'foundation', index: 0 }
+    });
+
+    // Buried lower card should NOT be trivially winnable
+    board.tableau[0] = [makeCard('4C', 'C', 4), makeCard('5C', 'C', 5)];
+    expect(isBoardTriviallyWinnable(board)).toBe(false);
+    expect(findSafeAutoMove(board)).toBeNull();
   });
 
   it('detects deadlock when no productive moves exist', () => {

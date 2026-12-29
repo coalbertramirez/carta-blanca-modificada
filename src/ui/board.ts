@@ -6,11 +6,17 @@ import { Card, Move, MoveLocation } from '../engine/types';
 import {
   AUTO_MOVE_DELAY_MS,
   CARD_ASPECT_RATIO,
+  CARD_MAX_WIDTH_PX,
+  CARD_WIDTH_VH,
+  CARD_WIDTH_VW,
+  DEAL_ANIMATION_MS,
+  DEAL_STAGGER_MS,
   FELT_THEMES,
   HINT_IDLE_MS,
   MOVE_ANIMATION_MS,
   TABLEAU_MIN_OVERLAP_PX,
-  TABLEAU_OVERLAP_RATIO
+  TABLEAU_OVERLAP_RATIO,
+  VICTORY_DIALOG_DELAY_MS
 } from './constants';
 import { showNoMoreMovesDialog, showVictoryDialog } from './dialogs';
 import { SoundFX } from './sounds';
@@ -28,8 +34,11 @@ export class BoardUI {
   private hintIndex = 0;
   private idleTimer: number | null = null;
   private toastTimer: number | null = null;
+  private victoryTimer: number | null = null;
+  private dealTimers: number[] = [];
   private stopCascade: (() => void) | null = null;
   private isAutoMoving = false;
+  private skipAutoMoveDelay = false;
 
   constructor(
     ctrl: GameController,
@@ -49,9 +58,28 @@ export class BoardUI {
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => this.render(), 80);
     });
+
+    this.tableEl.addEventListener('pointerdown', () => {
+      if (this.isAutoMoving) {
+        this.skipAutoMoveDelay = true;
+      } else if (this.ctrl.won && !this.stopCascade && !document.querySelector('.modal-backdrop')) {
+        this.showVictoryDialogIfWon();
+      }
+    });
+
+    this.tableEl.addEventListener('click', (e) => {
+      if (!this.selected) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('.card, .slot, .tableau-col')) {
+        this.selected = null;
+        this.render();
+      }
+    });
   }
 
   public render(): void {
+    for (const t of this.dealTimers) window.clearTimeout(t);
+    this.dealTimers = [];
     this.applyTheme();
     this.tableEl.innerHTML = '';
 
@@ -111,7 +139,11 @@ export class BoardUI {
 
     const tableauRow = document.createElement('div');
     tableauRow.className = 'tableau-row';
-    const cardW = Math.min(window.innerWidth * 0.088, window.innerHeight * 0.14);
+    const cardW = Math.min(
+      window.innerWidth * CARD_WIDTH_VW,
+      window.innerHeight * CARD_WIDTH_VH,
+      CARD_MAX_WIDTH_PX
+    );
     const cardH = cardW * CARD_ASPECT_RATIO;
     const baseOverlap = Math.round(cardH * TABLEAU_OVERLAP_RATIO);
     const availableH = Math.max(cardH + 40, this.tableEl.clientHeight - cardH - 56);
@@ -314,22 +346,22 @@ export class BoardUI {
       }
     }
 
-    // 2. Priority: Non-empty tableau column
+    // 2. Priority: Empty freecell (if single top card from tableau)
+    if (loc.zone === 'tableau' && isTopCard) {
+      const emptyFc = this.ctrl.board.freeCells.findIndex((c) => c === null);
+      if (emptyFc !== -1) {
+        await this.tryMove(loc, { zone: 'freecell', index: emptyFc });
+        return;
+      }
+    }
+
+    // 3. Priority: Non-empty tableau column
     for (let c = 0; c < 8; c++) {
       if (loc.zone === 'tableau' && loc.index === c) continue;
       if (this.ctrl.board.tableau[c].length === 0) continue;
       const res = validateMove(this.ctrl.board, loc, { zone: 'tableau', index: c });
       if (res.valid) {
         await this.tryMove(loc, { zone: 'tableau', index: c });
-        return;
-      }
-    }
-
-    // 3. Priority: Empty freecell (if single top card from tableau)
-    if (loc.zone === 'tableau' && isTopCard) {
-      const emptyFc = this.ctrl.board.freeCells.findIndex((c) => c === null);
-      if (emptyFc !== -1) {
-        await this.tryMove(loc, { zone: 'freecell', index: emptyFc });
         return;
       }
     }
@@ -410,21 +442,32 @@ export class BoardUI {
       }
     };
 
-    const onUp = async (ev: PointerEvent) => {
+    const onUp = async () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
 
-      if (!dragging) return;
-      dragContainer?.remove();
+      if (!dragging || !dragContainer) return;
+      const dragRect = (dragContainer.firstElementChild ?? dragContainer).getBoundingClientRect();
+      const target = this.findBestDropTarget(dragRect, loc);
 
-      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY);
-      const dropZoneEl = targetEl?.closest('[data-zone]') as HTMLElement | null;
-      if (dropZoneEl) {
-        const zone = dropZoneEl.dataset.zone as MoveLocation['zone'];
-        const index = Number.parseInt(dropZoneEl.dataset.index ?? '0', 10);
-        await this.tryMove(loc, { zone, index }, false);
+      if (target) {
+        dragContainer.remove();
+        await this.tryMove(loc, target, false);
+        return;
+      }
+
+      if (this.ctrl.options.showAnimations) {
+        const container = dragContainer;
+        container.style.transition = `left ${MOVE_ANIMATION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1), top ${MOVE_ANIMATION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+        container.style.left = `${rect.left}px`;
+        container.style.top = `${rect.top}px`;
+        window.setTimeout(() => {
+          container.remove();
+          this.render();
+        }, MOVE_ANIMATION_MS + 20);
       } else {
+        dragContainer.remove();
         this.render();
       }
     };
@@ -440,6 +483,32 @@ export class BoardUI {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+  }
+
+  private findBestDropTarget(dragRect: DOMRect, loc: MoveLocation): MoveLocation | null {
+    let bestTarget: MoveLocation | null = null;
+    let bestArea = 0;
+
+    const zones = this.tableEl.querySelectorAll<HTMLElement>('[data-zone]');
+    zones.forEach((zoneEl) => {
+      const zone = zoneEl.dataset.zone as MoveLocation['zone'];
+      const index = Number.parseInt(zoneEl.dataset.index ?? '0', 10);
+      if (zone === loc.zone && index === loc.index) return;
+
+      const candidate: MoveLocation = { zone, index };
+      if (!validateMove(this.ctrl.board, loc, candidate).valid) return;
+
+      const r = zoneEl.getBoundingClientRect();
+      const overlapX = Math.max(0, Math.min(dragRect.right, r.right) - Math.max(dragRect.left, r.left));
+      const overlapY = Math.max(0, Math.min(dragRect.bottom, r.bottom) - Math.max(dragRect.top, r.top));
+      const area = overlapX * overlapY;
+      if (area > bestArea) {
+        bestArea = area;
+        bestTarget = candidate;
+      }
+    });
+
+    return bestTarget;
   }
 
   private async tryMove(from: MoveLocation, to: MoveLocation, animate = true): Promise<void> {
@@ -491,9 +560,11 @@ export class BoardUI {
 
   private async runSafeAutoMoves(): Promise<void> {
     this.isAutoMoving = true;
+    this.skipAutoMoveDelay = false;
     try {
       while (!this.ctrl.won) {
-        const prevRects = this.ctrl.options.showAnimations ? this.captureCardRects() : null;
+        const prevRects =
+          this.ctrl.options.showAnimations && !this.skipAutoMoveDelay ? this.captureCardRects() : null;
         const moved = this.ctrl.stepSafeAutoMove();
         if (!moved) break;
         SoundFX.cardToFoundation(this.ctrl.options.playSounds);
@@ -502,12 +573,15 @@ export class BoardUI {
         } else {
           this.render();
         }
-        const delay = this.ctrl.options.showAnimations ? Math.max(AUTO_MOVE_DELAY_MS, 115) : AUTO_MOVE_DELAY_MS;
-        await new Promise((r) => setTimeout(r, delay));
+        if (!this.skipAutoMoveDelay) {
+          const delay = this.ctrl.options.showAnimations ? AUTO_MOVE_DELAY_MS : 25;
+          await new Promise((r) => setTimeout(r, delay));
+        }
       }
       await this.ctrl.persist();
     } finally {
       this.isAutoMoving = false;
+      this.skipAutoMoveDelay = false;
     }
   }
 
@@ -532,7 +606,7 @@ export class BoardUI {
     this.clearHint();
     this.selected = null;
     await this.ctrl.restartCurrentDeal();
-    this.render();
+    this.renderWithDealAnimation();
   }
 
   public showHint(auto = false): void {
@@ -584,24 +658,62 @@ export class BoardUI {
 
   private handleWin(): void {
     SoundFX.win(this.ctrl.options.playSounds);
-    this.stopCascade = startVictoryCascade();
-    showVictoryDialog(this.ctrl.dealNumber, this.ctrl.stats.currentStreak, async () => {
-      this.stopVictory();
-      await this.ctrl.startNewDeal();
-      this.render();
+    this.stopVictory();
+
+    const openVictoryModal = () => {
+      if (this.victoryTimer !== null) {
+        window.clearTimeout(this.victoryTimer);
+        this.victoryTimer = null;
+      }
+      if (document.querySelector('.modal-backdrop')) return;
+      this.showVictoryDialogIfWon();
+    };
+
+    if (!this.ctrl.options.showAnimations) {
+      openVictoryModal();
+      return;
+    }
+
+    const foundationRects = Array.from(
+      this.tableEl.querySelectorAll<HTMLElement>('.foundation-slot')
+    ).map((el) => el.getBoundingClientRect());
+
+    this.stopCascade = startVictoryCascade({
+      deckStyle: this.ctrl.options.deckStyle,
+      foundations: this.ctrl.board.foundations,
+      foundationRects,
+      onSkip: () => {
+        this.stopCascade = null;
+        openVictoryModal();
+      }
     });
+    this.victoryTimer = window.setTimeout(() => {
+      this.victoryTimer = null;
+      openVictoryModal();
+    }, VICTORY_DIALOG_DELAY_MS);
   }
 
   public showVictoryDialogIfWon(): void {
     if (!this.ctrl.won) return;
-    showVictoryDialog(this.ctrl.dealNumber, this.ctrl.stats.currentStreak, async () => {
-      this.stopVictory();
-      await this.ctrl.startNewDeal();
-      this.render();
-    });
+    showVictoryDialog(
+      this.ctrl.dealNumber,
+      this.ctrl.stats.currentStreak,
+      async () => {
+        this.stopVictory();
+        await this.ctrl.startNewDeal();
+        this.renderWithDealAnimation();
+      },
+      () => {
+        this.stopVictory();
+      }
+    );
   }
 
   public stopVictory(): void {
+    if (this.victoryTimer !== null) {
+      window.clearTimeout(this.victoryTimer);
+      this.victoryTimer = null;
+    }
     if (this.stopCascade) {
       this.stopCascade();
       this.stopCascade = null;
@@ -628,6 +740,47 @@ export class BoardUI {
       this.toastTimer = null;
     }
     document.querySelector('.invalid-toast')?.remove();
+  }
+
+  public renderWithDealAnimation(): void {
+    this.render();
+    if (!this.ctrl.options.showAnimations) return;
+
+    const tableRect = this.tableEl.getBoundingClientRect();
+    const originX = tableRect.left + tableRect.width / 2;
+    const originY = tableRect.bottom - 40;
+
+    const cols = this.tableEl.querySelectorAll<HTMLElement>('.tableau-col');
+    cols.forEach((colEl, colIdx) => {
+      const cards = colEl.querySelectorAll<HTMLElement>('.card');
+      cards.forEach((el, cardIdx) => {
+        const dest = el.getBoundingClientRect();
+        const dx = originX - (dest.left + dest.width / 2);
+        const dy = originY - (dest.top + dest.height / 2);
+        const dealOrder = cardIdx * 8 + colIdx;
+        const delay = dealOrder * DEAL_STAGGER_MS;
+
+        el.style.zIndex = String(600 + dealOrder);
+        el.style.transition = 'none';
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        el.style.opacity = '0';
+
+        const startTimer = window.setTimeout(() => {
+          el.style.opacity = '1';
+          el.style.transition = `transform ${DEAL_ANIMATION_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
+          el.style.transform = 'translate3d(0, 0, 0)';
+        }, delay);
+
+        const endTimer = window.setTimeout(() => {
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.zIndex = '';
+          el.style.opacity = '';
+        }, delay + DEAL_ANIMATION_MS + 30);
+
+        this.dealTimers.push(startTimer, endTimer);
+      });
+    });
   }
 
   private captureCardRects(): Map<string, DOMRect> {

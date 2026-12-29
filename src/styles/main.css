@@ -1,11 +1,11 @@
 :root {
-  --top-card-w: min(9.5vw, 15.2vh);
-  --top-card-h: calc(var(--top-card-w) * 1.38);
-  --card-w: min(8.8vw, 14vh);
+  --card-w: min(9.2vw, 14.5vh, 150px);
   --card-h: calc(var(--card-w) * 1.38);
+  --top-card-w: var(--card-w);
+  --top-card-h: var(--card-h);
   --card-radius: 6px;
   --slot-pad: 5px;
-  --slot-gap: min(1.1vw, 16px);
+  --slot-gap: min(1.05vw, 14px);
   --felt-bg: radial-gradient(ellipse at 50% 40%, #1d7a38 0%, #125c28 60%, #093b18 100%);
 }
 
@@ -148,8 +148,7 @@ body {
 .top-row {
   display: flex;
   justify-content: space-between;
-  width: 93vw;
-  max-width: 1740px;
+  width: min(92vw, 1460px);
   margin-bottom: 24px;
   gap: 24px;
   position: relative;
@@ -191,8 +190,7 @@ body {
   display: grid;
   grid-template-columns: repeat(8, var(--card-w));
   gap: var(--slot-gap);
-  width: 80vw;
-  max-width: 1500px;
+  width: min(92vw, 1460px);
   justify-content: space-between;
   flex: 1;
   position: relative;

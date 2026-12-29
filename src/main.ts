@@ -87,14 +87,14 @@ async function bootstrap(): Promise<void> {
         async () => {
           boardUI.stopVictory();
           await ctrl.startNewDeal(undefined, true);
-          boardUI.render();
+          boardUI.renderWithDealAnimation();
         }
       );
       return;
     }
     boardUI.stopVictory();
     await ctrl.startNewDeal();
-    boardUI.render();
+    boardUI.renderWithDealAnimation();
   };
 
   const handleSelectGame = () => {
@@ -102,7 +102,7 @@ async function bootstrap(): Promise<void> {
     showSelectGameDialog(async (dealNum) => {
       boardUI.stopVictory();
       await ctrl.startNewDeal(dealNum, false);
-      boardUI.render();
+      boardUI.renderWithDealAnimation();
     });
   };
 
@@ -172,7 +172,11 @@ async function bootstrap(): Promise<void> {
       showAppearanceDialog(ctrl, () => boardUI.render());
     } else if (e.key === 'Escape') {
       closeMenus();
-      document.querySelector('.modal-backdrop')?.remove();
+      const backdrop = document.querySelector('.modal-backdrop');
+      if (backdrop) {
+        backdrop.remove();
+        boardUI.stopVictory();
+      }
     }
   });
 }

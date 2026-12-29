@@ -3,7 +3,12 @@ import { MAX_DEAL, MIN_DEAL, UNSOLVABLE_DEALS } from '../engine/rng';
 import { DeckStyle, FeltTheme } from '../engine/types';
 import { FELT_THEMES } from './constants';
 
-function createModal(title: string, bodyHTML: string, buttons: Array<{ label: string; primary?: boolean; onClick: (close: () => void) => void }>): () => void {
+function createModal(
+  title: string,
+  bodyHTML: string,
+  buttons: Array<{ label: string; primary?: boolean; onClick: (close: () => void) => void }>,
+  onDismiss?: () => void
+): () => void {
   const existing = document.querySelector('.modal-backdrop');
   if (existing) existing.remove();
 
@@ -33,7 +38,10 @@ function createModal(title: string, bodyHTML: string, buttons: Array<{ label: st
     backdrop.remove();
   };
 
-  closeX.addEventListener('click', close);
+  closeX.addEventListener('click', () => {
+    close();
+    onDismiss?.();
+  });
 
   for (const b of buttons) {
     const btn = document.createElement('button');
@@ -289,7 +297,12 @@ export function showSelectGameDialog(onSelect: (dealNumber: number) => void): vo
   });
 }
 
-export function showVictoryDialog(dealNumber: number, streak: number, onPlayAgain: () => void): void {
+export function showVictoryDialog(
+  dealNumber: number,
+  streak: number,
+  onPlayAgain: () => void,
+  onDismiss?: () => void
+): void {
   createModal(
     '¡Felicidades!',
     `<p style="margin:0 0 8px;font-size:1.1em;"><strong>¡Ganaste la partida #${dealNumber}!</strong></p>
@@ -303,7 +316,8 @@ export function showVictoryDialog(dealNumber: number, streak: number, onPlayAgai
           onPlayAgain();
         }
       }
-    ]
+    ],
+    onDismiss
   );
 }
 
@@ -314,7 +328,7 @@ export function showHelpDialog(): void {
      <ul style="margin:0 0 8px;padding-left:18px;">
        <li>En las columnas inferiores, apila cartas en orden descendente alternando rojo y negro.</li>
        <li>Las 4 celdas libres (arriba a la izquierda) guardan temporalmente una carta cada una.</li>
-       <li>Doble clic o clic derecho en una carta la envía automáticamente a su mejor destino (base, columna o celda libre).</li>
+       <li>Doble clic o clic derecho en una carta la envía automáticamente a su base o a una celda libre disponible.</li>
      </ul>
      <p style="margin:0 0 6px;"><strong>Atajos:</strong></p>
      <ul style="margin:0;padding-left:22px;">

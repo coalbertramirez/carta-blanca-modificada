@@ -197,7 +197,20 @@ export function applyMove(board: BoardState, from: MoveLocation, to: MoveLocatio
 }
 
 /**
+ * Returns true if every tableau column is in non-increasing rank order from top to bottom.
+ */
+export function isBoardTriviallyWinnable(board: BoardState): boolean {
+  return board.tableau.every((col) => {
+    for (let i = 0; i < col.length - 1; i++) {
+      if (col[i].rank < col[i + 1].rank) return false;
+    }
+    return true;
+  });
+}
+
+/**
  * Finds a card that can be safely auto-moved to a foundation without starving the tableau.
+ * If the board is trivially winnable, auto-finishes the lowest-rank available card.
  */
 export function findSafeAutoMove(board: BoardState): { from: MoveLocation; to: MoveLocation } | null {
   const minOppositeFoundationRank = (suit: Suit): number => {
@@ -247,6 +260,34 @@ export function findSafeAutoMove(board: BoardState): { from: MoveLocation; to: M
           to: { zone: 'foundation', index: fIdx }
         };
       }
+    }
+  }
+
+  if (isBoardTriviallyWinnable(board)) {
+    let best: { card: Card; from: MoveLocation; to: MoveLocation } | null = null;
+    for (let i = 0; i < 4; i++) {
+      const card = board.freeCells[i];
+      if (!card) continue;
+      const fIdx = findFoundationIndex(card);
+      if (fIdx !== -1 && (!best || card.rank < best.card.rank)) {
+        best = { card, from: { zone: 'freecell', index: i }, to: { zone: 'foundation', index: fIdx } };
+      }
+    }
+    for (let c = 0; c < 8; c++) {
+      const col = board.tableau[c];
+      if (col.length === 0) continue;
+      const card = col[col.length - 1];
+      const fIdx = findFoundationIndex(card);
+      if (fIdx !== -1 && (!best || card.rank < best.card.rank)) {
+        best = {
+          card,
+          from: { zone: 'tableau', index: c, cardIndex: col.length - 1 },
+          to: { zone: 'foundation', index: fIdx }
+        };
+      }
+    }
+    if (best) {
+      return { from: best.from, to: best.to };
     }
   }
 

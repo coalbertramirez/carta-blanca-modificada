@@ -1,16 +1,24 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, screen } from 'electron';
 import { loadStateSafe, saveStateAtomic } from './storage';
+import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, trackWindowState } from './windowState';
 
 let mainWindow: BrowserWindow | null = null;
 const isDev = !app.isPackaged;
 
 function createWindow(): void {
+  const userDataDir = app.getPath('userData');
+  const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+  const savedState = loadWindowState(userDataDir, workAreas);
+
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 800,
-    minWidth: 900,
-    minHeight: 640,
+    width: savedState.width,
+    height: savedState.height,
+    ...(savedState.x !== undefined && savedState.y !== undefined
+      ? { x: savedState.x, y: savedState.y }
+      : {}),
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     backgroundColor: '#0f5a27',
     title: 'Carta Blanca (por Coalbert)',
     icon: isDev ? path.join(__dirname, '../public/icon.png') : path.join(__dirname, '../dist/icon.png'),
@@ -22,6 +30,14 @@ function createWindow(): void {
       sandbox: true
     }
   });
+
+  if (savedState.isFullScreen) {
+    mainWindow.setFullScreen(true);
+  } else if (savedState.isMaximized) {
+    mainWindow.maximize();
+  }
+
+  trackWindowState(mainWindow, userDataDir, savedState);
 
   if (process.platform === 'darwin') {
     const template: Electron.MenuItemConstructorOptions[] = [
@@ -62,24 +78,41 @@ function createWindow(): void {
   });
 }
 
-app.whenReady().then(() => {
-  ipcMain.handle('storage:load', () => loadStateSafe());
-  ipcMain.handle('storage:save', (_event, data: unknown) => saveStateAtomic(data));
-  ipcMain.handle('app:quit', () => {
-    app.quit();
-  });
+const gotTheLock = app.requestSingleInstanceLock();
 
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+      }
+      mainWindow.focus();
+    } else if (app.isReady()) {
       createWindow();
     }
   });
-});
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+  app.whenReady().then(() => {
+    ipcMain.handle('storage:load', () => loadStateSafe());
+    ipcMain.handle('storage:save', (_event, data: unknown) => saveStateAtomic(data));
+    ipcMain.handle('app:quit', () => {
+      app.quit();
+    });
+
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}
